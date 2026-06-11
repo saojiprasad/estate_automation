@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  SITE_VISIT_BOOKED
+  VISITED
+  COLD
+  LOST
+}
+
+enum ConversationSender {
+  CUSTOMER
+  BOT
+  AGENT
+}
+
+enum AppointmentStatus {
+  PROPOSED
+  BOOKED
+  RESCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Agent {
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  phone          String
+  telegramChatId String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  leads Lead[]
+}
+
+model Lead {
+  id              String         @id @default(cuid())
+  name            String
+  phone           String
+  projectInterest String
+  budget          String?
+  source          String         @default("MANUAL")
+  status          LeadStatus     @default(NEW)
+  lastMessageAt   DateTime?
+  assignedAgentId String?
+  assignedAgent   Agent?         @relation(fields: [assignedAgentId], references: [id])
+  conversations   Conversation[]
+  appointments    Appointment[]
+  followUps       FollowUp[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([assignedAgentId])
+}
+
+model Conversation {
+  id        String             @id @default(cuid())
+  leadId    String
+  lead      Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  sender    ConversationSender
+  message   String
+  metadata  Json?
+  timestamp DateTime           @default(now())
+
+  @@index([leadId])
+  @@index([timestamp])
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  leadId          String
+  lead            Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  visitDate       DateTime
+  visitTime       String
+  slotLabel       String
+  calendarEventId String?
+  status          AppointmentStatus @default(BOOKED)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([leadId])
+  @@index([visitDate])
+}
+
+model FollowUp {
+  id          String   @id @default(cuid())
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  scheduledAt DateTime
+  message     String
+  sent        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([scheduledAt])
+  @@index([sent])
+}
